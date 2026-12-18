@@ -27,23 +27,24 @@ body{margin:0;background:#fafafa;font-family:"FS PF BeauSans Pro",Exo,sans-serif
 /* ===== Thông báo kết nối thành công ===== */
 #ov{position:fixed;inset:0;z-index:50;display:none;place-items:center;padding:24px;background:rgba(20,20,22,.5);--e:cubic-bezier(.22,.7,.25,1)}
 #ov.on{display:grid;animation:fade .2s ease-out both}
-.pop{position:relative;width:min(448px,100%);padding:44px 32px 36px;border-radius:16px;background:#fff;box-shadow:0 12px 40px rgba(0,0,0,.18);text-align:center;animation:rise .32s var(--e) both}
+#cf{position:absolute;inset:0;z-index:2;width:100%;height:100%;pointer-events:none}
+.pop{position:relative;z-index:1;width:min(448px,100%);padding:44px 32px 36px;border-radius:16px;background:#fff;box-shadow:0 12px 40px rgba(0,0,0,.18);text-align:center;animation:rise .3s var(--e) both}
 .x{position:absolute;top:12px;right:12px;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:#e6e6ea;color:#444;cursor:pointer;display:grid;place-items:center}
 .x:hover{background:#d9d9de}.x:focus-visible{outline:2px solid #e51a33;outline-offset:2px}
 .pair{display:flex;align-items:center;justify-content:center;height:80px}
 .pair img{width:80px;height:80px;border-radius:50%;display:block;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
-.pair .a{animation:inL .5s .12s var(--e) both}.pair .b{animation:inR .5s .12s var(--e) both}
+.pair .a{animation:inL .36s .06s var(--e) both}.pair .b{animation:inR .36s .06s var(--e) both}
 .link{position:relative;width:112px;height:40px;margin:0 12px}
-.link::before,.link::after{content:"";position:absolute;top:19.25px;width:32px;height:1.5px;background:#c9c9cf;animation:grow .28s .5s ease-out both}
+.link::before,.link::after{content:"";position:absolute;top:19.25px;width:32px;height:1.5px;background:#c9c9cf;animation:grow .24s .16s ease-out both}
 .link::before{left:0;transform-origin:0 50%}.link::after{right:0;transform-origin:100% 50%}
 .mk{position:absolute;left:50%;top:0;width:40px;height:40px;margin-left:-20px;border-radius:50%;display:grid;place-items:center}
 .mk svg{display:block}
-.hs1{box-shadow:inset 0 0 0 1.5px #c9c9cf;color:#e51a33;animation:fade .25s .66s ease-out both}
-.ok{background:#75c044;animation:fade .25s 1.02s ease-out both}
-.ok path{stroke-dasharray:20;animation:draw .28s 1.12s ease-out both}
-#ttl{width:184px;margin:26px auto 0;animation:up .32s .98s var(--e) both}
+.hs1{box-shadow:inset 0 0 0 1.5px #c9c9cf;color:#e51a33;animation:fade .2s .12s ease-out both}
+.ok{background:#75c044;animation:fade .22s .5s ease-out both}
+.ok path{stroke-dasharray:20;animation:draw .26s .56s ease-out both}
+#ttl{width:184px;margin:26px auto 0;animation:up .32s .12s var(--e) both}
 #ttl svg{display:block;width:100%;height:auto;overflow:visible}
-#sub{margin:10px 0 0;color:#6f6f76;font-size:15px;line-height:1.5;text-wrap:balance;animation:up .32s 1.06s var(--e) both}
+#sub{margin:10px 0 0;color:#6f6f76;font-size:15px;line-height:1.5;text-wrap:balance;animation:up .32s .16s var(--e) both}
 #sub b{font-weight:600;color:#2a2a2e}
 @keyframes fade{from{opacity:0}}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}}
@@ -71,6 +72,7 @@ body{margin:0;background:#fafafa;font-family:"FS PF BeauSans Pro",Exo,sans-serif
 </main>
 
 <div id="ov" role="dialog" aria-modal="true" aria-labelledby="ttl">
+  <canvas id="cf" aria-hidden="true"></canvas>
   <div class="pop">
     <button class="x" id="x" aria-label="Đóng"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1 1 9 9M9 1 1 9"/></svg></button>
     <div class="pair">
@@ -91,19 +93,42 @@ body{margin:0;background:#fafafa;font-family:"FS PF BeauSans Pro",Exo,sans-serif
 <script>
 (()=>{
 const $=id=>document.getElementById(id), ov=$('ov');
-const HOLD=3500;                       // tự đóng sau 3,5 giây
+const HOLD=3300;                       // tự đóng sau 3,3 giây
 let timer=0,busy=false;
+/* Pháo giấy: bắn 1 lần, toả đều mọi hướng từ khắp mặt thẻ */
+const FIRE=520, COLORS=['#e51a33','#f4f4f6','#d9b36a','#f1ddb0','#75c044','#ffffff'];
+const cv=$('cf'),cx=cv.getContext('2d');let raf=0,parts=[],W=0,H=0,D=1;
+function seed(){
+  D=Math.min(1.5,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;
+  const c=document.querySelector('.pop').getBoundingClientRect(),R=(a,b)=>a+Math.random()*(b-a),s=Math.min(1,Math.max(.6,W/1300));parts=[];
+  const N=150,mx=c.left+c.width/2,my=c.top+c.height/2;
+  for(let i=0;i<N;i++){const ang=(i+Math.random())/N*6.283,q=Math.sqrt(Math.random()),v=R(420,1500)*s;
+    parts.push({x:mx+Math.cos(ang)*c.width*.46*q,y:my+Math.sin(ang)*c.height*.42*q,vx:Math.cos(ang)*v*1.15,vy:Math.sin(ang)*v*.8-R(120,420)*s,d:R(0,.08),k:R(2,2.8),g:R(170,270),w:R(5,8),h:R(8,13),r:R(0,6.3),vr:R(-5,5),f:R(4,9),p:R(0,6.3),sw:R(4,16),c:COLORS[Math.random()*COLORS.length|0],o:Math.random()<.18,l:R(1.7,2.3)})}
+}
+function confetti(ms){
+  cx.setTransform(D,0,0,D,0,0);cx.clearRect(0,0,W,H);
+  for(const p of parts){const t=ms/1000-p.d;if(t<=0||t>p.l)continue;
+    const e=(1-Math.exp(-p.k*t))/p.k,x=p.x+p.vx*e+Math.sin(p.p+t*4)*p.sw*Math.min(1,t),y=p.y+p.vy*e+p.g*(t-e)*1.5,a=p.r+p.vr*t,f=Math.cos(p.p+p.f*t),c=Math.cos(a)*D,s=Math.sin(a)*D;
+    cx.setTransform(c,s,-s*f,c*f,x*D,y*D);cx.globalAlpha=Math.min(1,(p.l-t)/.6);cx.fillStyle=p.c;
+    if(p.o){cx.beginPath();cx.arc(0,0,p.w*.5,0,6.3);cx.fill()}else cx.fillRect(-p.w/2,-p.h/2,p.w,p.h)}
+  cx.globalAlpha=1;
+}
+function party(){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  seed();const t0=performance.now();
+  (function loop(n){const ms=n-t0-FIRE;if(ms>0)confetti(ms);if(busy&&ms<2500)raf=requestAnimationFrame(loop)})(t0);
+}
 function screen(done){$('rSave').hidden=done;$('rConn').hidden=!done;$('act').hidden=done;$('un').hidden=!done}
 function reset(){if(busy)return;screen(false);scrollTo(0,Math.max(0,$('rSave').getBoundingClientRect().bottom+scrollY-innerHeight+48))}
 function play(){
   if(busy)return;busy=true;$('live').textContent='';
-  ov.className='on';$('x').focus({preventScroll:true});
+  ov.className='on';party();$('x').focus({preventScroll:true});
   setTimeout(()=>{screen(true);$('live').textContent='Kết nối thành công. Đồng chí và Nguyễn Khánh Linh đã kết nối với nhau.'},300);
   timer=setTimeout(close,HOLD);
 }
 function close(){
   if(!busy)return;clearTimeout(timer);
-  ov.className='';void ov.offsetWidth;ov.style.display='grid';ov.animate([{opacity:1},{opacity:0}],{duration:220,easing:'ease-in'}).onfinish=()=>{ov.style.display='';busy=false;screen(true);$('un').focus({preventScroll:true})};
+  ov.className='';void ov.offsetWidth;ov.style.display='grid';ov.animate([{opacity:1},{opacity:0}],{duration:220,easing:'ease-in'}).onfinish=()=>{ov.style.display='';busy=false;cancelAnimationFrame(raf);cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);screen(true);$('un').focus({preventScroll:true})};
   document.querySelectorAll('#ov *').forEach(e=>e.getAnimations().forEach(a=>a.finish()));
 }
 $('act').onclick=play;$('un').onclick=()=>{if(!busy){screen(false);$('act').focus({preventScroll:true})}};
